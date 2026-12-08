@@ -10,7 +10,7 @@ There is no roadmap and no plan for development. It is a learning project to und
 
 - [x] Use only primitive GPU-Objects (traingles) for Rectangle, Circle
 - [ ] Text/Fonts rendering of .ttf or .otf fonts - there are 3 ways to bring text to the GPU and on the screen.
-  - [-] Texture-Rendering on CPU and uploading each word as Texture(Image) to GPU - Max Texture-Buffer GL=32, GLES=16 for one upload to GPU. GUI wirh lot of text or a GUI with an Table Widget are expected to be less performant and to consume more CPU/GPU power. Cashing of Images should use more Memory than only coordinates.
+  - [] Texture-Rendering on CPU and uploading each word as Texture(Image) to GPU - Max Texture-Buffer GL=32, GLES=16 for one upload to GPU. GUI wirh lot of text or a GUI with an Table Widget are expected to be less performant and to consume more CPU/GPU power. Cashing of Images should use more Memory than only coordinates.
   - [X] Glyph-Atlas-Rendering: Glyph rendering from Glyph-Atlas(Texture) on GPU - no texturebuffer limit!
   - [ ] Glyph-Slug-Rendering: Glyph rendering as primitive GPU-Objects based on the Slug algorithm, originally developed by Eric Lengyel https://github.com/EricLengyel/Slug
 - [x] Transfer as much work as possible from CPU to GPU
@@ -32,7 +32,7 @@ Some ideas come from an earlier experiment about "Group Rendering":
 https://github.com/fyne-io/fyne/issues/3412#issuecomment-1646863204
 
 ### Next steps for Tier 1
-- [ ] Merge `group_rectangle` shaders with `group_glyph_atlas` shaders. It should be possible because Glyph-Atlas-Rendering has no texture buffer limit (no single textures are uploaded to GPU). Both shaders are simple and lightweight.  
+- [X] Merge `group_rectangle` shaders with `group_glyph_atlas` shaders. It should be possible because Glyph-Atlas-Rendering has no texture buffer limit (no single textures are uploaded to GPU). Both shaders are simple and lightweight. New `group_shapes` shaders merge Rectrangle and Glyph_Atlas in one group.   
 - [ ] Implement areas/grouping for drawing.
 - [ ] Reorganize coding (Design/Packages/Naming):
   - [ ] Analyse code-design for `relbase`. (eg. `relays` or `silky`)

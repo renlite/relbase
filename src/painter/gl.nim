@@ -11,6 +11,9 @@ import silky/atlas as silky
 import std/[tables, unicode] #for atlas test
 
 const
+    # shapes
+    SHAPES_VERTEX_SRC  = staticRead "../shader/group_shapes.vert"
+    SHAPES_FRAGMENT_SRC = staticRead "../shader/group_shapes.frag"
     # rectangle
     RECTANGLE_VERTEX_SRC  = staticRead "../shader/group_rectangle.vert"
     RECTANGLE_FRAGMENT_SRC = staticRead "../shader/group_rectangle.frag"
@@ -20,13 +23,16 @@ const
 
 type
   GroupLayer = ref object
+    shapesPoints:       seq[float32]
     rectanglePoints:    seq[float32]
     textPoints:         seq[float32]
 
   Painter* = ref object
     frame*:               Size # Window Size
+    shapesProgram:        Gluint
     rectangleProgram:     GLuint
     glyphAtlasProgram:    GLuint
+
     glyphAtlasTexture:    GLuint
 
     texScale:             float32
@@ -76,10 +82,13 @@ proc createProgram(self: Painter, programName: string): GLuint =
   var
     vertexShader: GLuint
     fragmentShader: GLuint
-  if programName == "rectangle":
+  if programName == "shapes":
+    vertexShader = self.createShader(SHAPES_VERTEX_SRC, GL_VERTEX_SHADER)
+    fragmentShader = self.createShader(SHAPES_FRAGMENT_SRC, GL_FRAGMENT_SHADER)
+  elif programName == "rectangle":  # NOT USED
     vertexShader = self.createShader(RECTANGLE_VERTEX_SRC, GL_VERTEX_SHADER)
     fragmentShader = self.createShader(RECTANGLE_FRAGMENT_SRC, GL_FRAGMENT_SHADER)
-  elif programName == "glyphAtlas":
+  elif programName == "glyphAtlas": # NOT USED
     vertexShader = self.createShader(GLYPH_ATLAS_VERTEX_SRC, GL_VERTEX_SHADER)
     fragmentShader = self.createShader(GLYPH_ATLAS_FRAGMENT_SRC, GL_FRAGMENT_SHADER)
   let program: GLuint = glCreateProgram()
@@ -93,56 +102,17 @@ proc createProgram(self: Painter, programName: string): GLuint =
   #if glGetProgrami(program, GL_LINK_STATUS) == GL_FALSE:
   #    echo("failed to link OpenGL program:\n%s", info)
 
-proc uploadGlyphAtlas*(self: Painter, image: px.Image) =
-  ## Replace the GPU atlas texture from a CPU image.
-  glActiveTexture(GL_TEXTURE0)
-  glBindTexture(GL_TEXTURE_2D, self.glyphAtlasTexture)
-
-  glEnable(GL_TEXTURE2D)
-
-  glTexParameteri(
-    GL_TEXTURE_2D,
-    GL_TEXTURE_MIN_FILTER,
-    GL_LINEAR_MIPMAP_LINEAR.GLint
-  )
-  glTexParameteri(
-    GL_TEXTURE_2D,
-    GL_TEXTURE_MAG_FILTER,
-    GL_LINEAR.GLint
-  )
-  glTexParameteri(
-    GL_TEXTURE_2D,
-    GL_TEXTURE_WRAP_S,
-    GL_CLAMP_TO_EDGE.GLint
-  )
-  glTexParameteri(
-    GL_TEXTURE_2D,
-    GL_TEXTURE_WRAP_T,
-    GL_CLAMP_TO_EDGE.GLint
-  )
-
-  glTexImage2D(
-    GL_TEXTURE_2D,
-    0,
-    GL_RGB.GLint,
-    image.width.GLint,
-    image.height.GLint,
-    0,
-    GL_RGB,
-    GL_UNSIGNED_BYTE,
-    cast[pointer](image.data[0].addr)
-  )
-  glGenerateMipmap(GL_TEXTURE_2D)
-  echo("glTexture OK")
-
 proc init*(self: Painter) =
   loadExtensions() #gl
   glDisable(GL_DEPTH_TEST)
   glEnable(GL_BLEND)
   # p.logError()
 
+  # shapes
+  self.shapesProgram = self.createProgram("shapes")
+
   # rectangle
-  self.rectangleProgram = self.createProgram("rectangle")
+  self.rectangleProgram = self.createProgram("rectangle") # NOT USED
 
   # buildfont_atlas
   let builder = silky.newAtlasBuilder(1024, 4)
@@ -152,7 +122,7 @@ proc init*(self: Painter) =
   builder.write("dist/glyph_atlas.png")
   # glyphAtlas
 
-  self.glyphAtlasProgram = self.createProgram("glyphAtlas")
+  self.glyphAtlasProgram = self.createProgram("glyphAtlas") # NOT USED
   glGenTextures(1, self.glyphAtlasTexture.addr)
   glActiveTexture(GL_TEXTURE0) # first (GL_TEXTURE0) of 16 or 32 Texture buffer is used for glyphAtlas
   glBindTexture(GL_TEXTURE_2D, self.glyphAtlasTexture)
@@ -233,37 +203,37 @@ proc calcRectangleCoords(self: Painter, pos: Position, rect: Rectangle): seq[flo
   with result:
     # (P1)
     add([x1Pos, y1Pos])  #att_vert in px (not normalized)
-    add([strokeWidthScaled, radiusScaled])  #att_type
+    add([float32(1.0), strokeWidthScaled, radiusScaled, float32(0.0)])  #att_type
     add([fillR, fillG, fillB, fillA])  #att_fill_color
     add([strokeR, strokeG, strokeB, strokeA])  #att_stroke_color
     add([x1Scaled, x2Scaled, y1Scaled, y2Scaled])  #att_rect_coords
     # (P2)
     add([x2Pos, y1Pos])  #att_vert in px (not normalized)
-    add([strokeWidthScaled, radiusScaled])  #att_type
+    add([float32(1.0), strokeWidthScaled, radiusScaled, float32(0.0)])  #att_type
     add([fillR, fillG, fillB, fillA])  #att_fill_color
     add([strokeR, strokeG, strokeB, strokeA])  #att_stroke_color
     add([x1Scaled, x2Scaled, y1Scaled, y2Scaled])  #att_rect_coords
     # (P3)
     add([x1Pos, y2Pos])  #att_vert in px (not normalized)
-    add([strokeWidthScaled, radiusScaled])  #att_type
+    add([float32(1.0), strokeWidthScaled, radiusScaled, float32(0.0)])  #att_type
     add([fillR, fillG, fillB, fillA])  #att_fill_color
     add([strokeR, strokeG, strokeB, strokeA])  #att_stroke_color
     add([x1Scaled, x2Scaled, y1Scaled, y2Scaled])  #att_rect_coords
     # (P4)
     add([x1Pos, y2Pos])  #att_vert in px (not normalized)
-    add([strokeWidthScaled, radiusScaled])  #att_type
+    add([float32(1.0), strokeWidthScaled, radiusScaled, float32(0.0)])  #att_type
     add([fillR, fillG, fillB, fillA])  #att_fill_color
     add([strokeR, strokeG, strokeB, strokeA])  #att_stroke_color
     add([x1Scaled, x2Scaled, y1Scaled, y2Scaled])  #att_rect_coords
     # (P5)
     add([x2Pos, y1Pos])  #att_vert in px (not normalized)
-    add([strokeWidthScaled, radiusScaled])  #att_type
+    add([float32(1.0), strokeWidthScaled, radiusScaled, float32(0.0)])  #att_type
     add([fillR, fillG, fillB, fillA])  #att_fill_color
     add([strokeR, strokeG, strokeB, strokeA])  #att_stroke_color
     add([x1Scaled, x2Scaled, y1Scaled, y2Scaled])  #att_rect_coords
     # (P6)
     add([x2Pos, y2Pos])  #att_vert in px (not normalized)
-    add([strokeWidthScaled, radiusScaled])  #att_type
+    add([float32(1.0), strokeWidthScaled, radiusScaled, float32(0.0)])  #att_type
     add([fillR, fillG, fillB, fillA])  #att_fill_color
     add([strokeR, strokeG, strokeB, strokeA])  #att_stroke_color
     add([x1Scaled, x2Scaled, y1Scaled, y2Scaled])  #att_rect_coords
@@ -276,6 +246,8 @@ proc calcTextCoords(self: Painter, text: Text, pos: Position): seq[float32] =
   let
     xPosDiff = pos.x - pos1.x # + xPad
     yPosDiff = pos.y - pos1.y # + yPad
+
+  let (fillR, fillG, fillB, fillA) = fragmentRGBA(text.fillColor)
   #
   #x1Pos := pos.X - pad
   #x2Pos := pos.X + size.Width + pad
@@ -366,47 +338,61 @@ proc calcTextCoords(self: Painter, text: Text, pos: Position): seq[float32] =
     with result:
       # (P1)
       add([x1Pos, y1Pos]) #att_vert in px (not normalized)
-      # (texture x | texture y | UNUSED | UNUSED )
-      add([tcx1Pos, tcy1Pos, float32(0.0), float32(0.0)]) # att_type
+      add([float32(3.0), tcx1Pos, tcy1Pos, float32(0.0)]) # att_type
       # add([float32(0.0), float32(1.0), float32(0.0), float32(0.0)]) # att_type
+      add([fillR, fillG, fillB, fillA])  #att_fill_color
+      add([float32(0.0), float32(0.0), float32(0.0), float32(0.0)]) # att_stroke_color - NOT USED
+      add([float32(0.0), float32(0.0), float32(0.0), float32(0.0)]) # att_rect_coords - NOT USED
 
       # (P2)
       add([x2Pos, y1Pos]) #att_vert in px (not normalized)
-      # (texture x | texture y | UNUSED | UNUSED )
-      add([tcx2Pos, tcy1Pos, float32(0.0), float32(0.0)]) # att_type
+      add([float32(3.0), tcx2Pos, tcy1Pos, float32(0.0)]) # att_type
       # add([float32(1.0), float32(1.0), float32(0.0), float32(0.0)]) # att_type
+      add([fillR, fillG, fillB, fillA])  #att_fill_color
+      add([float32(0.0), float32(0.0), float32(0.0), float32(0.0)]) # att_stroke_color - NOT USED
+      add([float32(0.0), float32(0.0), float32(0.0), float32(0.0)]) # att_rect_coords - NOT USED
 
       # (P3)
       add([x1Pos, y2Pos]) #att_vert in px (not normalized)
-      # (texture x | texture y | UNUSED | UNUSED )
-      add([tcx1Pos, tcy2Pos, float32(0.0), float32(0.0)]) # att_type
+      add([float32(3.0), tcx1Pos, tcy2Pos, float32(0.0)]) # att_type
       # add([float32(0.0), float32(0.0), float32(0.0), float32(0.0)]) # att_type
+      add([fillR, fillG, fillB, fillA])  #att_fill_color
+      add([float32(0.0), float32(0.0), float32(0.0), float32(0.0)]) # att_stroke_color - NOT USED
+      add([float32(0.0), float32(0.0), float32(0.0), float32(0.0)]) # att_rect_coords - NOT USED
 
       # (P4)
       add([x1Pos, y2Pos]) #att_vert as px (not normalized)
-      # (texture x | texture y | UNUSED | UNUSED )
-      add([tcx1Pos, tcy2Pos, float32(0.0), float32(0.0)]) # att_type
+      add([float32(3.0), tcx1Pos, tcy2Pos, float32(0.0)]) # att_type
       # add([float32(0.0), float32(0.0), float32(0.0), float32(0.0)]) # att_type
+      add([fillR, fillG, fillB, fillA])  #att_fill_color
+      add([float32(0.0), float32(0.0), float32(0.0), float32(0.0)]) # att_stroke_color - NOT USED
+      add([float32(0.0), float32(0.0), float32(0.0), float32(0.0)]) # att_rect_coords - NOT USED
 
       # (P5)
       add([x2Pos, y1Pos]) #att_vert in px (not normalized)
-      # (texture x | texture y | UNUSED | UNUSED )
-      add([tcx2Pos, tcy1Pos, float32(0.0), float32(0.0)]) # att_type
+      add([float32(3.0), tcx2Pos, tcy1Pos, float32(0.0)]) # att_type
       # add([float32(1.0), float32(1.0), float32(0.0), float32(0.0)]) # att_type
+      add([fillR, fillG, fillB, fillA])  #att_fill_color
+      add([float32(0.0), float32(0.0), float32(0.0), float32(0.0)]) # att_stroke_color - NOT USED
+      add([float32(0.0), float32(0.0), float32(0.0), float32(0.0)]) # att_rect_coords - NOT USED
       
       # (P6)
       add([x2Pos, y2Pos]) #att_vert in px (not normalized)
-      # (texture x | texture y | UNUSED | UNUSED )
-      add([tcx2Pos, tcy2Pos, float32(0.0), float32(0.0)]) # att_type
+      add([float32(3.0), tcx2Pos, tcy2Pos, float32(0.0)]) # att_type
       # add([float32(1.0), float32(0.0), float32(0.0), float32(0.0)]) # att_type
+      add([fillR, fillG, fillB, fillA])  #att_fill_color
+      add([float32(0.0), float32(0.0), float32(0.0), float32(0.0)]) # att_stroke_color - NOT USED
+      add([float32(0.0), float32(0.0), float32(0.0), float32(0.0)]) # att_rect_coords - NOT USED
 
 proc drawRectangle*(self: Painter, rect: Rectangle, pos: Position) =
   let rectanglePoints = self.calcRectangleCoords(pos, rect)
-  self.groupLayers[0].rectanglePoints.add(rectanglePoints)
+  # self.groupLayers[0].rectanglePoints.add(rectanglePoints)
+  self.groupLayers[0].shapesPoints.add(rectanglePoints)
 
 proc drawText(self: Painter, text: Text, pos: Position) =
   let textPoints = self.calcTextCoords(text, pos)
-  self.groupLayers[0].textPoints.add(textPoints)
+  # self.groupLayers[0].textPoints.add(textPoints)
+  self.groupLayers[0].shapesPoints.add(textPoints)
 
 proc drawObject*(self: Painter, rendObj: RenderObject, pos: Position) =
   if rendObj of Rectangle:
@@ -445,6 +431,52 @@ proc drawGroupLayers*(self: Painter) =
   glViewport(0, 0, GLsizei(self.frame.width), GLsizei(self.frame.height))
   #echo "Upload start"
   for groupLayer in self.groupLayers:
+    if groupLayer.shapesPoints.len > 0:
+      echo "***** shapesPoints.len"
+      echo groupLayer.shapesPoints.len
+
+      var program = self.shapesProgram
+      glUseProgram(program)
+      var id: GLint
+      glGetIntegerv(GL_CURRENT_PROGRAM, id.addr);
+
+      var vbo: uint32
+      glGenBuffers(1, vbo.addr)
+      glBindBuffer(GL_ARRAY_BUFFER, vbo)
+      glBufferData(GL_ARRAY_BUFFER, groupLayer.shapesPoints.len*4, groupLayer.shapesPoints[0].addr, GL_STATIC_DRAW)
+
+      # BEG: Windy needs this section
+      var vao: uint32
+      glGenVertexArrays(1, vao.addr);
+      glBindVertexArray(vao);
+      # END:
+
+      self.defineVertexAttribute(program, "att_vert", 2, 18, 0)
+      self.defineVertexAttribute(program, "att_type", 4, 18, 2)
+      self.defineVertexAttribute(program, "att_fill_color", 4, 18, 6)
+      self.defineVertexAttribute(program, "att_stroke_color", 4, 18, 10)
+      self.defineVertexAttribute(program, "att_rect_coords", 4, 18, 14)
+
+      glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA)
+      # TODO: ErrorLog
+      var frameSizeUniform: GLint = glGetUniformLocation(program, "frame_size")
+      var (frameWidthScaled, frameHeightScaled) = self.scaleFrameSize(self.frame)
+      glUniform2f(frameSizeUniform, frameWidthScaled, frameHeightScaled)
+      echo self.glyphAtlasTexture
+      var glyphAtlasTextureUniform: GLint = glGetUniformLocation(program, "glyph_atlas_texture")
+      glUniform1i(glyphAtlasTextureUniform, GLint(self.glyphAtlasTexture - 1))
+      # TODO: ErrorLog
+      # --------------------------- glDrawArrays ---------------------------------
+      glDrawArrays(GL_TRIANGLES, 0, GLsizei(groupLayer.shapesPoints.len / 18) )
+      # --------------------------------------------------------------------------
+      glDisableVertexAttribArray(GLuint(glGetAttribLocation(program, "att_vert")))
+      glDisableVertexAttribArray(GLuint(glGetAttribLocation(program, "att_type")))
+      glDisableVertexAttribArray(GLuint(glGetAttribLocation(program, "att_fill_color")))
+      glDisableVertexAttribArray(GLuint(glGetAttribLocation(program, "att_stroke_color")))
+      glDisableVertexAttribArray(GLuint(glGetAttribLocation(program, "att_rect_coords")))
+      # TODO: ErrorLog
+      freeBuffer(vbo)
+
     if groupLayer.rectanglePoints.len > 0:
       echo "***** rectanglePoints.len"
       echo groupLayer.rectanglePoints.len
@@ -470,7 +502,6 @@ proc drawGroupLayers*(self: Painter) =
       self.defineVertexAttribute(program, "att_fill_color", 4, 16, 4)
       self.defineVertexAttribute(program, "att_stroke_color", 4, 16, 8)
       self.defineVertexAttribute(program, "att_rect_coords", 4, 16, 12)
-
 
       glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA)
       # TODO: ErrorLog
