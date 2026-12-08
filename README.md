@@ -10,7 +10,7 @@ There is no roadmap and no plan for development. It is a learning project to und
 
 - [x] Use only primitive GPU-Objects (traingles) for Rectangle, Circle
 - [ ] Text/Fonts rendering of .ttf or .otf fonts - there are 3 ways to bring text to the GPU and on the screen.
-  - [] Texture-Rendering on CPU and uploading each word as Texture(Image) to GPU - Max Texture-Buffer GL=32, GLES=16 for one upload to GPU. GUI wirh lot of text or a GUI with an Table Widget are expected to be less performant and to consume more CPU/GPU power. Cashing of Images should use more Memory than only coordinates.
+  - [ ] Texture-Rendering on CPU and uploading each word as Texture(Image) to GPU - Max Texture-Buffer GL=32, GLES=16 for one upload to GPU. GUI wirh lot of text or a GUI with an Table Widget are expected to be less performant and to consume more CPU/GPU power. Cashing of Images should use more Memory than only coordinates.
   - [X] Glyph-Atlas-Rendering: Glyph rendering from Glyph-Atlas(Texture) on GPU - no texturebuffer limit!
   - [ ] Glyph-Slug-Rendering: Glyph rendering as primitive GPU-Objects based on the Slug algorithm, originally developed by Eric Lengyel https://github.com/EricLengyel/Slug
 - [x] Transfer as much work as possible from CPU to GPU
